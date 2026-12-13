@@ -155,6 +155,12 @@
         • Proton Flux → радіаційне вигорання (осінній ефект)<br>
         • X/M Flares → енергетичні шоки (дикі стази)<br>
         • Kp Index → геомагнітні аномалії та світіння<br>
+        • ✨ Світлячки → блукають над галявиною в спокійні ночі (весна/літо), ховаються під час бур<br>
+        <br>
+        <b>🔄 ЖИТТЄВИЙ ЦИКЛ (безкінечна симуляція):</b><br>
+        Кожен 13-денний цикл — нове покоління дерев: компактний ріст від паростка
+        до зрілості, потім регенерація з новою генетикою (тип, форма, кути).
+        Висота обмежена — дерева більше не виходять за екран.<br>
         <br>
         <b>Статус:</b> Дика екосистема адаптується до сезонів Землі.
     </div>
@@ -188,9 +194,16 @@
         const ctxs = sensC.getContext('2d');
 
         function resize() {
-            starC.width = auroraC.width = forestBackC.width = forestMidC.width = forestFrontC.width = sensC.width = innerWidth;
-            starC.height = auroraC.height = forestBackC.height = forestMidC.height = forestFrontC.height = innerHeight;
-            sensC.height = 180;
+            // Рендер у фізичних пікселях екрана (DPR) — чіткі тонкі лінії на будь-якому екрані/зумі
+            const dpr = Math.max(1, window.devicePixelRatio || 1);
+            [starC, auroraC, forestBackC, forestMidC, forestFrontC, sensC].forEach(c => {
+                const h = c === sensC ? 180 : innerHeight;
+                c.width = Math.round(innerWidth * dpr);
+                c.height = Math.round(h * dpr);
+                c.style.width = innerWidth + 'px';
+                c.style.height = h + 'px';
+                c.getContext('2d').setTransform(dpr, 0, 0, dpr, 0, 0);
+            });
         }
         addEventListener('resize', resize); resize();
 
@@ -236,7 +249,7 @@
                 sctx.globalAlpha = brightness;
                 sctx.fillStyle = "#fff";
                 sctx.beginPath();
-                sctx.arc(px * starC.width, py * starC.height, s.z * 1.8, 0, Math.PI * 2);
+                sctx.arc(px * innerWidth, py * innerHeight, s.z * 1.8, 0, Math.PI * 2);
                 sctx.fill();
             });
         }
@@ -328,17 +341,17 @@
             const intensity = Math.max(stormLevel, auroraActive ? 0.6 : 0);
             auroraWaves.forEach((wave, idx) => {
                 wave.phase += wave.speed * timeSpeed;
-                const gradient = actx.createLinearGradient(0, 0, 0, auroraC.height * 0.5);
+                const gradient = actx.createLinearGradient(0, 0, 0, innerHeight * 0.5);
                 gradient.addColorStop(0, `hsla(140, 80%, 60%, ${intensity * 0.15})`);
                 gradient.addColorStop(0.5, `hsla(200, 90%, 50%, ${intensity * 0.25})`);
                 gradient.addColorStop(1, "transparent");
                 actx.fillStyle = gradient;
-                actx.beginPath(); actx.moveTo(0, auroraC.height * 0.3);
-                for (let x = 0; x <= auroraC.width; x += 15) {
-                    const y = auroraC.height * 0.3 + Math.sin(x * 0.01 + wave.phase) * wave.amplitude * intensity;
+                actx.beginPath(); actx.moveTo(0, innerHeight * 0.3);
+                for (let x = 0; x <= innerWidth; x += 15) {
+                    const y = innerHeight * 0.3 + Math.sin(x * 0.01 + wave.phase) * wave.amplitude * intensity;
                     actx.lineTo(x, y);
                 }
-                actx.lineTo(auroraC.width, 0); actx.lineTo(0, 0); actx.fill();
+                actx.lineTo(innerWidth, 0); actx.lineTo(0, 0); actx.fill();
             });
         }
 
@@ -346,7 +359,7 @@
         const geoWaves = [];
         function spawnGeoWave() {
             if (stormLevel > 0.4 && Math.random() < stormLevel * 0.02) {
-                geoWaves.push({ x: Math.random() * innerWidth, y: forestMidC.height * 0.7, radius: 10, alpha: 0.8, hue: 180 + Math.random() * 60, layer: Math.random() < 0.5 ? 'mid' : 'front' });
+                geoWaves.push({ x: Math.random() * innerWidth, y: innerHeight * 0.7, radius: 10, alpha: 0.8, hue: 180 + Math.random() * 60, layer: Math.random() < 0.5 ? 'mid' : 'front' });
             }
         }
         function drawGeoWaves(ctx, layer) {
@@ -382,9 +395,6 @@
                 this.opacity = layer === 'back' ? 0.4 : layer === 'mid' ? 0.7 : 1.0;
 
                 // INITIALIZATION BASED ON REAL TIME SYNC
-                const now = new Date();
-                const totalDays = (now - CYCLE_START) / 86400000;
-                this.cycleMemory = Math.floor(totalDays / 13);
                 this.randomOffset = Math.random() * 2;
 
                 // Persistent age: Base from memory + growth in current cycle
@@ -394,14 +404,30 @@
             updateInternalAge() {
                 const now = new Date();
                 const totalDays = (now - CYCLE_START) / 86400000;
+                const currentCycle = Math.floor(totalDays / 13);
                 const currentCycleDay = totalDays % 13;
+
+                // БЕЗКІНЕЧНА СИМУЛЯЦІЯ — НОВЕ ПОКОЛІННЯ:
+                // на межі циклу дерево регенерує з новою генетикою (тип, кути, фаза)
+                if (this.lastCycle === undefined) this.lastCycle = currentCycle;
+                if (currentCycle !== this.lastCycle) {
+                    this.lastCycle = currentCycle;
+                    this.type = Math.floor(Math.random() * 4);
+                    this.branchAngle = [0.55, 0.7, 0.45, 0.8][this.type];
+                    this.phase = Math.random() * Math.PI * 2;
+                    this.randomOffset = Math.random() * 2;
+                    this.radiationDamage = 0;
+                    this.stormEnergy = 0;
+                }
 
                 // Weather influence on growth speed
                 const weatherFactor = (0.5 + ssn / 200 + solarWind / 2500);
 
-                // Base age from completed cycles (e.g., 5 per cycle) + current day growth
-                this.cycleMemory = Math.floor(totalDays / 13);
-                this.age = 7 + (this.cycleMemory * 4) + (currentCycleDay * 0.3 * weatherFactor) + this.randomOffset;
+                // Вік рахується в межах циклу — накопичувану пам'ять циклів прибрано
+                // (було: 7 + cycleMemory * 4 — дерева росли без меж і виходили за екран)
+                this.cycle = currentCycle;
+                this.cycleDay = currentCycleDay;
+                this.age = 2 + (currentCycleDay * 0.6 * weatherFactor) + this.randomOffset;
             }
 
             grow() {
@@ -420,13 +446,15 @@
 
             draw(ctx) {
                 const season = getSeason();
-                const baseY = ctx.canvas.height * 0.78;
+                const baseY = innerHeight * 0.78;
                 const parallax = this.layer === 'back' ? 0.03 : this.layer === 'mid' ? 0.06 : 0.12;
-                let x = (this.x + (mouseX - 0.5) * parallax) * ctx.canvas.width;
+                let x = (this.x + (mouseX - 0.5) * parallax) * innerWidth;
                 let y = baseY + (mouseY - 0.5) * parallax * 50;
 
                 // Seasonal and Wildness influencers
-                let len = (60 + this.cycleMemory * 12) * this.scale * (0.8 + season.lash * 0.4);
+                // Компактний ріст: довжина ланок залежить лише від віку в межах циклу
+                // (було 60 + cycleMemory * 12 — дерево виростало понад 1200px)
+                let len = (30 + this.cycleDay * 1.4) * this.scale * (0.8 + season.lash * 0.4);
 
                 const time = Date.now() * 0.001;
                 const windMod = (solarWind / 1200);
@@ -448,7 +476,7 @@
                 ctx.strokeStyle = `hsl(${hue}, ${sat}%, ${light}%)`;
                 ctx.globalAlpha = this.opacity;
 
-                const segments = Math.floor(Math.min(60, this.age * (0.5 + season.lash)));
+                const segments = Math.floor(Math.min(18, 4 + this.age * (1.1 + season.lash * 0.5)));
                 for (let i = 0; i < segments; i++) {
                     const nx = x + Math.cos(angle) * len;
                     const ny = y + Math.sin(angle) * len;
@@ -466,7 +494,7 @@
                 }
 
                 // Crown - ALWAYS VISIBLE WILD SHAPES
-                const crownBase = (18 + this.radiationDamage * 12 + this.stormEnergy * 20 + this.cycleMemory * 3) * this.scale;
+                const crownBase = Math.min(26 * this.scale, (10 + this.radiationDamage * 8 + this.stormEnergy * 14 + this.cycleDay * 0.6) * this.scale);
                 const crownSize = crownBase * (0.7 + season.lash * 0.5);
 
                 ctx.fillStyle = `hsla(${hue + 20}, ${sat}%, ${light + 10}%, ${0.6 + this.stormEnergy * 0.3})`;
@@ -489,12 +517,12 @@
                 ctx.fillStyle = `hsla(${hue + 60}, 100%, 82%, ${0.5 + this.stormEnergy * 0.4})`;
                 ctx.beginPath(); ctx.arc(x, y, crownSize * 0.35, 0, Math.PI * 2); ctx.fill();
 
-                this.screenX = x; this.screenY = y; this.screenR = 40 * this.scale;
+                this.screenX = x; this.screenY = y; this.screenR = Math.max(26, crownSize * 1.3);
             }
 
             getInfo() {
                 const s = getSeason();
-                return `<b>Wild Type:</b> ${['Gnarly', 'Prickly', 'Spiked', 'Ancient'][this.type]}<br><b>Season:</b> ${s.name}<br><b>Age:</b> ${this.age.toFixed(1)}<br><b>Energy:</b> ${(this.stormEnergy * 100).toFixed(0)}%`;
+                return `<b>Wild Type:</b> ${['Gnarly', 'Prickly', 'Spiked', 'Ancient'][this.type]}<br><b>Season:</b> ${s.name}<br><b>Покоління:</b> ${(this.cycle || 0) + 1}<br><b>День циклу:</b> ${(this.cycleDay || 0).toFixed(1)} / 13<br><b>Age:</b> ${this.age.toFixed(1)}<br><b>Energy:</b> ${(this.stormEnergy * 100).toFixed(0)}%`;
             }
         }
 
@@ -506,9 +534,9 @@
 
             draw(ctx) {
                 const season = getSeason();
-                const baseY = ctx.canvas.height * 0.78;
+                const baseY = innerHeight * 0.78;
                 const parallax = 0.15;
-                const x = (this.x + (mouseX - 0.5) * parallax) * ctx.canvas.width;
+                const x = (this.x + (mouseX - 0.5) * parallax) * innerWidth;
                 const y = baseY + (mouseY - 0.5) * parallax * 50;
 
                 const time = Date.now() * 0.001;
@@ -629,9 +657,43 @@
         function drawParticles(ctx, layer) {
             particles.forEach((p, i) => {
                 if (p.layer !== layer) return;
-                p.y += p.vy; if (p.y > ctx.canvas.height) particles.splice(i, 1);
+                p.y += p.vy; if (p.y > innerHeight) particles.splice(i, 1);
                 ctx.fillStyle = "#0ff"; ctx.globalAlpha = 0.6; ctx.fillRect(p.x, p.y, 2, 10);
             });
+        }
+
+        // СВІТЛЯЧКИ (новий елемент симуляції)
+        // Живі неонові світлячки блукають над галявиною парку. Активні в спокійні
+        // ночі навесні/влітку; під час геомагнітних бур і взимку ховаються.
+        const fireflies = Array.from({ length: 42 }, () => ({
+            x: Math.random(), y: 0.55 + Math.random() * 0.25,
+            vx: (Math.random() - 0.5) * 0.0006, vy: (Math.random() - 0.5) * 0.0004,
+            phase: Math.random() * Math.PI * 2, pulse: 0.5 + Math.random() * 1.5
+        }));
+        function drawFireflies() {
+            const season = getSeason();
+            const activity = (1 - stormLevel) * (season.name === 'Winter' ? 0.15 : season.name === 'Summer' ? 1 : season.name === 'Spring' ? 0.8 : 0.45);
+            if (activity <= 0.02) return;
+            const ctx = fctx;
+            fireflies.forEach((f, i) => {
+                f.phase += 0.03 * timeSpeed;
+                // блукання + знос вітром під час бурь
+                f.x += f.vx + Math.sin(f.phase * 0.7 + i) * 0.0002 - stormLevel * 0.0004;
+                f.y += f.vy + Math.cos(f.phase * 0.9 + i * 1.3) * 0.00015;
+                if (f.x < 0) f.x += 1; if (f.x > 1) f.x -= 1;
+                if (f.y < 0.45) f.y = 0.45; if (f.y > 0.85) f.y = 0.85;
+                const glow = Math.max(0, Math.sin(f.phase * f.pulse)) * activity;
+                if (glow <= 0.05) return;
+                const px = (f.x + (mouseX - 0.5) * 0.1) * innerWidth;
+                const py = f.y * innerHeight;
+                ctx.globalAlpha = 0.35 + glow * 0.55;
+                ctx.shadowBlur = 8 * glow;
+                ctx.shadowColor = `hsla(65, 100%, 65%, ${glow})`;
+                ctx.fillStyle = `hsla(${60 + glow * 30}, 100%, ${60 + glow * 20}%, 1)`;
+                ctx.beginPath(); ctx.arc(px, py, 1.6 + glow * 1.4, 0, Math.PI * 2); ctx.fill();
+                ctx.shadowBlur = 0;
+            });
+            ctx.globalAlpha = 1;
         }
 
         function updateCycleSystem() {
@@ -677,6 +739,7 @@
             trees.front.forEach(t => { t.grow(); t.draw(fctx); });
             statue.draw(fctx); // Draw Statue in Front Layer
             drawParticles(fctx, 'front');
+            drawFireflies();
             spawnParticle(); spawnGeoWave();
             requestAnimationFrame(loop);
         }
